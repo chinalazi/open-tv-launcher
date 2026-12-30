@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<FrameLayout xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:background="@color/bg_root">
@@ -67,7 +68,7 @@
                     android:layout_height="25dp"
                     android:contentDescription="网络连接"
                     android:src="@drawable/ic_wifi"
-                    android:tint="@color/accent" />
+                    app:tint="@color/accent" />
                 <TextView style="@style/HomeNavLabel" android:text="网络连接" />
             </LinearLayout>
 
@@ -77,7 +78,7 @@
                     android:layout_height="25dp"
                     android:contentDescription="分类管理"
                     android:src="@drawable/ic_desktop"
-                    android:tint="@color/accent" />
+                    app:tint="@color/accent" />
                 <TextView style="@style/HomeNavLabel" android:text="分类管理" />
             </LinearLayout>
 
@@ -87,7 +88,7 @@
                     android:layout_height="25dp"
                     android:contentDescription="全部应用"
                     android:src="@drawable/ic_grid9"
-                    android:tint="@color/accent" />
+                    app:tint="@color/accent" />
                 <TextView style="@style/HomeNavLabel" android:text="全部应用" />
             </LinearLayout>
 
@@ -97,7 +98,7 @@
                     android:layout_height="25dp"
                     android:contentDescription="设置"
                     android:src="@drawable/ic_gear"
-                    android:tint="@color/accent" />
+                    app:tint="@color/accent" />
                 <TextView style="@style/HomeNavLabel" android:text="设置" />
             </LinearLayout>
 
@@ -228,7 +229,7 @@
                         android:layout_height="46dp"
                         android:contentDescription="暂无应用"
                         android:src="@drawable/ic_apps"
-                        android:tint="@color/empty_text" />
+                        app:tint="@color/empty_text" />
                     <TextView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"

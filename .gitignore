@@ -21,3 +21,11 @@ build/
 dist/
 .workbuddy/
 preview.html
+
+# Local signing material
+/keystore/
+*.p12
+*.pfx
+*.jks
+*.keystore
+*.key

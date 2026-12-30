@@ -1,8 +1,18 @@
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
     id("com.google.devtools.ksp")
 }
+
+val localSigning = Properties().apply {
+    val file = rootProject.file("local.properties")
+    if (file.isFile) file.inputStream().use { load(it) }
+}
+
+fun signingValue(name: String): String? =
+    providers.environmentVariable(name).orNull ?: localSigning.getProperty(name)
 
 android {
     namespace = "com.openlauncher.tv"
@@ -18,13 +28,11 @@ android {
     }
 
     signingConfigs {
-        // 固定签名（仓库内 keystore/opentv.p12）。之前用 CI 自动生成的 debug 签名，
-        // 每次构建密钥都不同，导致新旧版本无法覆盖安装。
         create("shared") {
-            storeFile = rootProject.file("keystore/opentv.p12")
-            storePassword = "REDACTED"
+            storeFile = signingValue("OPENTV_STORE_FILE")?.let { rootProject.file(it) }
+            storePassword = signingValue("OPENTV_STORE_PASSWORD")
             keyAlias = "opentv"
-            keyPassword = "REDACTED"
+            keyPassword = signingValue("OPENTV_KEY_PASSWORD")
             storeType = "PKCS12"
         }
     }
@@ -39,7 +47,9 @@ android {
             )
         }
         debug {
-            signingConfig = signingConfigs.getByName("shared")
+            if (signingValue("OPENTV_STORE_FILE") != null) {
+                signingConfig = signingConfigs.getByName("shared")
+            }
         }
     }
 
@@ -58,7 +68,7 @@ android {
     }
 
     lint {
-        abortOnError = false
+        abortOnError = true
         checkReleaseBuilds = false
     }
 }
