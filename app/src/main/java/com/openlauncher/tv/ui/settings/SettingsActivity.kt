@@ -2,6 +2,7 @@ package com.openlauncher.tv.ui.settings
 
 import android.bluetooth.BluetoothAdapter
 import android.content.Context
+import com.openlauncher.tv.ui.bindYunwanHeader
 import android.content.Intent
 import android.net.ConnectivityManager
 import android.os.Build
@@ -47,6 +48,7 @@ class SettingsActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         binding = ActivitySettingsBinding.inflate(layoutInflater)
         setContentView(binding.root)
+        bindYunwanHeader()
 
         binding.tvSettingsSub.text = "${Build.MODEL} · Android ${Build.VERSION.RELEASE}"
         binding.tvVersion.text =
@@ -79,15 +81,48 @@ class SettingsActivity : AppCompatActivity() {
         addRow(R.drawable.ic_bt, "蓝牙与遥控器", bluetoothText()) {
             openSystem(SystemSettingsLauncher.Target.BLUETOOTH)
         }
-        addRow(R.drawable.ic_display, "画面与声音", "") {
-            openSystem(SystemSettingsLauncher.Target.DISPLAY)
+        val display = Intent(android.provider.Settings.ACTION_DISPLAY_SETTINGS)
+        val sound = Intent(android.provider.Settings.ACTION_SOUND_SETTINGS)
+        val hasDisplay = display.resolveActivity(packageManager) != null
+        val hasSound = sound.resolveActivity(packageManager) != null
+        val audio = getSystemService(Context.AUDIO_SERVICE) as android.media.AudioManager
+        val volumeOnly = !hasDisplay && !hasSound
+        val unavailable = volumeOnly && audio.isVolumeFixed
+        val hint = when {
+            unavailable -> "固件不支持"
+            volumeOnly -> "仅系统音量"
+            !hasDisplay -> "仅声音"
+            !hasSound -> "仅画面"
+            else -> ""
+        }
+        val displayRow = addRow(R.drawable.ic_display, "画面与声音", hint) {
+            if (hasDisplay && hasSound) {
+                androidx.appcompat.app.AlertDialog.Builder(this)
+                    .setItems(arrayOf("画面设置", "声音设置")) { _, index ->
+                        val intent = if (index == 0) display else sound
+                        runCatching { startActivity(intent) }.onFailure { showVolume(audio) }
+                    }.show()
+            } else if (volumeOnly || !SystemSettingsLauncher.open(this, SystemSettingsLauncher.Target.DISPLAY)) {
+                showVolume(audio)
+            }
+        }
+        if (unavailable) {
+            (displayRow.parent as View).apply {
+                setOnClickListener(null)
+                isClickable = false
+                isFocusable = false
+                isEnabled = false
+                alpha = 0.65f
+            }
         }
         // 系统没有「日期与时间」页面（DATE_SETTINGS 解析不到、通用设置页会卡住），只能用自建页
         timeRowValue = addRow(R.drawable.ic_clock, "日期与时间", timeText()) {
             startActivity(Intent(this, TimeSettingsActivity::class.java))
         }
         val appsValue = addRow(R.drawable.ic_apps, "应用管理", "…") {
-            openSystem(SystemSettingsLauncher.Target.APPS)
+            if (!SystemSettingsLauncher.open(this, SystemSettingsLauncher.Target.APPS)) {
+                startActivity(Intent(this, com.openlauncher.tv.ui.allapps.AllAppsActivity::class.java))
+            }
         }
         addRow(R.drawable.ic_desktop, "桌面与分类", "") {
             startActivity(Intent(this, CategoryManagerActivity::class.java))
@@ -123,9 +158,23 @@ class SettingsActivity : AppCompatActivity() {
         row.rowTitle.text = title
         row.rowValue.text = value
         row.rowBody.setOnClickListener { onClick() }
-        binding.settingsList.addView(row.root)
+        val index = binding.settingsList.childCount
+        val params = android.widget.GridLayout.LayoutParams(
+            android.widget.GridLayout.spec(index / 2),
+            android.widget.GridLayout.spec(index % 2, 1f)
+        ).apply {
+            width = 0
+            height = android.view.ViewGroup.LayoutParams.WRAP_CONTENT
+        }
+        binding.settingsList.addView(row.root, params)
         if (firstRow == null) firstRow = row.rowBody
         return row.rowValue
+    }
+
+    private fun showVolume(audio: android.media.AudioManager) {
+        // Show the native volume panel without changing the current stream level.
+        audio.adjustStreamVolume(android.media.AudioManager.STREAM_MUSIC,
+            android.media.AudioManager.ADJUST_SAME, android.media.AudioManager.FLAG_SHOW_UI)
     }
 
     private fun networkText(): String = runCatching {

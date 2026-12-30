@@ -5,7 +5,7 @@
 - Kotlin 1.9.22 + AGP 8.2.2 + Gradle 8.2，compileSdk/targetSdk 34，minSdk 23（Android 6.0，兼容小米电视 4A）
 - AndroidX AppCompat + RecyclerView（桌面货架自绘）、Room + KSP（分类/应用数据）
 - 网络：只对时用 —— 阿里 NTP（`DatagramSocket` 手写 SNTP）+ `HttpURLConnection` 兜底，不引第三方网络库
-- release 沿用仓库内固定签名（`keystore/opentv.p12`），方便 CI 直出可安装包
+- release 使用外部签名配置，详见 README。
 
 ## 版本 1.8.1 / 1.8.2 时间只读系统 + 阿里校时
 
@@ -42,11 +42,10 @@
 | 1 | `ntp.aliyun.com` / `ntp1` / `ntp2`（UDP 123） | 手写 48 字节 SNTP 包，取 transmit timestamp + 半个 RTT 补偿 |
 | 2 | `api.m.taobao.com` 的 `mtop.common.getTimestamp` | 部分路由器封 UDP 123 时的兜底，正则抓 `"t":"17…"` |
 
-拿到时间后分三种结果，全程如实告知：
+拿到时间后分两种结果，全程如实告知：
 
 1. `|差值| < 1 秒` → 清偏移，提示「阿里时间与系统时钟一致（相差 N 毫秒）」，不动系统；
-2. `AlarmManager.setTime()` 成功 → 真写进系统时钟（本机不可能，见下）；
-3. 写不进去 → 把差值存成偏移，只让桌面时钟对上，并明说「系统时钟本身改不动」。
+2. 其余情况把差值存成偏移，只校准桌面时钟，保留系统时间。
 
 ### 三、为什么普通应用改不了这台电视的系统时间（实测证据）
 
@@ -557,9 +556,8 @@ ConfigurationManager.getService() 在主线程每 500ms 轮询一次，连续 ge
   小米电视没有实现 `android.settings.SETTINGS`（ActivityNotFound），需要 `com.xiaomi.mitv.settings.SETTINGS`。
   Wi-Fi / 蓝牙 / 图像声音 子页面均可正常拉起；设置主页是弹窗型 Activity，第三方拉起会被系统收回，
   因此桌面「系统设置」改为进入应用内设置页。
-- **签名**：仓库内固定 `keystore/opentv.p12`（release 与 debug 同签名），修复了之前每次 CI 生成新 debug key
-  导致旧版本无法覆盖安装的问题。
-- **调试支持**：debug 包内置 `com.openlauncher.tv.DEBUG` 广播（lock / reset / pin / sysset），并随 Release 发布。
+- **签名**：release 使用外部正式签名，debug 始终使用独立调试签名。
+- **调试支持**：debug 包内置 `com.openlauncher.tv.DEBUG` 广播（lock / reset / pin / sysset），仅限本地联调，禁止随 Release 发布。
 
 ## 版本 1.1.2（代码清理）
 

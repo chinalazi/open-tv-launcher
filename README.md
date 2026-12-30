@@ -57,8 +57,12 @@
 ./gradlew :app:assembleRelease
 ```
 
-产物在 `app/build/outputs/apk/release/app-release.apk`，用仓库内的固定签名
-（`keystore/opentv.p12`），可直接覆盖安装。
+产物在 `app/build/outputs/apk/release/app-release.apk`。构建前通过环境变量或根目录未跟踪的 `local.properties` 设置以下三项，环境变量优先。
+
+- `OPENTV_STORE_FILE` 指向仓库外的 PKCS12 文件，别名为 `opentv`。
+- `OPENTV_STORE_PASSWORD` 和 `OPENTV_KEY_PASSWORD` 分别提供库密码与密钥密码。
+
+限制本地文件权限为 600。debug 包始终使用独立调试签名，不能覆盖不同签名的安装。发布工作流需配置为从 GitHub Secrets 读取上述两个密码及 `OPENTV_STORE_BASE64`（签名文件的 Base64），仅在受信任分支配置发布。旧签名材料已进入历史，应按泄露处理。
 
 ### 装到电视（不依赖 adb 二进制）
 

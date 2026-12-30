@@ -1,0 +1,9 @@
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item>
+        <shape>
+            <gradient android:angle="315" android:startColor="#99CDFC"
+                android:centerColor="#BDF4EE" android:endColor="#FFE5C5" />
+        </shape>
+    </item>
+    <item android:drawable="@drawable/yunwan_waves" />
+</layer-list>

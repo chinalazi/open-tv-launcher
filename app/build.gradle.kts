@@ -1,8 +1,18 @@
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
     id("com.google.devtools.ksp")
 }
+
+val localSigning = Properties().apply {
+    val file = rootProject.file("local.properties")
+    if (file.isFile) file.inputStream().use { load(it) }
+}
+
+fun signingValue(name: String): String? =
+    providers.environmentVariable(name).orNull ?: localSigning.getProperty(name)
 
 android {
     namespace = "com.openlauncher.tv"
@@ -13,18 +23,16 @@ android {
         // 小米电视 4A 等国产机型常停留在 Android 6.0（API 23）
         minSdk = 23
         targetSdk = 34
-        versionCode = 30
+        versionCode = 31
         versionName = "1.8.2"
     }
 
     signingConfigs {
-        // 固定签名（仓库内 keystore/opentv.p12）。之前用 CI 自动生成的 debug 签名，
-        // 每次构建密钥都不同，导致新旧版本无法覆盖安装。
-        create("shared") {
-            storeFile = rootProject.file("keystore/opentv.p12")
-            storePassword = "opentv2026"
+        create("production") {
+            storeFile = signingValue("OPENTV_STORE_FILE")?.let { rootProject.file(it) }
+            storePassword = signingValue("OPENTV_STORE_PASSWORD")
             keyAlias = "opentv"
-            keyPassword = "opentv2026"
+            keyPassword = signingValue("OPENTV_KEY_PASSWORD")
             storeType = "PKCS12"
         }
     }
@@ -32,15 +40,13 @@ android {
     buildTypes {
         release {
             isMinifyEnabled = false
-            signingConfig = signingConfigs.getByName("shared")
+            signingConfig = signingConfigs.getByName("production")
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
             )
         }
-        debug {
-            signingConfig = signingConfigs.getByName("shared")
-        }
+        // Debug always uses the Android debug key, even when release credentials exist.
     }
 
     compileOptions {
@@ -58,7 +64,7 @@ android {
     }
 
     lint {
-        abortOnError = false
+        abortOnError = true
         checkReleaseBuilds = false
     }
 }
@@ -78,4 +84,6 @@ dependencies {
     implementation("androidx.room:room-runtime:$roomVersion")
     implementation("androidx.room:room-ktx:$roomVersion")
     ksp("androidx.room:room-compiler:$roomVersion")
+
+    testImplementation("junit:junit:4.13.2")
 }

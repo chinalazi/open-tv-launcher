@@ -6,6 +6,7 @@ import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import androidx.room.Update
+import androidx.room.Transaction
 import kotlinx.coroutines.flow.Flow
 
 @Dao
@@ -34,6 +35,9 @@ interface LauncherDao {
     suspend fun moveAppsToCategory(oldCategoryId: Long, newCategoryId: Long)
 
     // === 应用项操作 ===
+    @Query("SELECT EXISTS(SELECT 1 FROM app_items WHERE isHidden = 0)")
+    suspend fun hasVisibleApps(): Boolean
+
     @Query("SELECT * FROM app_items")
     suspend fun getAllApps(): List<AppItemEntity>
 
@@ -45,6 +49,13 @@ interface LauncherDao {
 
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun insertAppsIfNotExist(apps: List<AppItemEntity>)
+
+    // Keep PackageManager work outside the transaction. Only touch changed fields.
+    @Transaction
+    suspend fun applyDiscovery(inserts: List<AppItemEntity>, labels: Map<Long, String>) {
+        if (inserts.isNotEmpty()) insertAppsIfNotExist(inserts)
+        for ((id, label) in labels) updateLabel(id, label)
+    }
 
     @Query("UPDATE app_items SET label = :label WHERE id = :id")
     suspend fun updateLabel(id: Long, label: String)

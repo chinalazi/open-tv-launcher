@@ -51,7 +51,7 @@ class TileAdapter(
             if (itemWidthDp > 0) tile.dp(itemWidthDp) else ViewGroup.LayoutParams.MATCH_PARENT,
             ViewGroup.LayoutParams.WRAP_CONTENT
         )
-        lp.bottomMargin = tile.dp(9)
+        lp.setMargins(tile.dp(3), 0, tile.dp(4), tile.dp(7))
         tile.layoutParams = lp
         return TileHolder(tile)
     }

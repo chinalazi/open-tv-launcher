@@ -1,9 +1,13 @@
 package com.openlauncher.tv.ui.allapps
 
 import android.content.ComponentName
+import com.openlauncher.tv.ui.bindYunwanHeader
 import android.content.Intent
 import android.content.pm.ApplicationInfo
 import android.os.Bundle
+import androidx.core.view.doOnNextLayout
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
 import androidx.lifecycle.lifecycleScope
@@ -28,8 +32,17 @@ class AllAppsActivity : AppCompatActivity() {
     private val launcherApp: LauncherApplication get() = application as LauncherApplication
     private val systemCache = HashMap<String, Boolean>()
 
+    private val focusPrefs by lazy { getSharedPreferences("all_apps_focus", MODE_PRIVATE) }
+    private var focusedKey: String? = null
+    private fun key(app: AppItemEntity) = "${app.packageName}/${app.activityName}"
+
+    override fun onPause() {
+        focusedKey?.let { focusPrefs.edit().putString("component", it).apply() }
+        super.onPause()
+    }
+
     private val callbacks = TileCallbacks(
-        onFocused = { },
+        onFocused = { if (it is TileItem.App) focusedKey = key(it.entity) },
         onClicked = { item -> if (item is TileItem.App) launchApp(item.entity) },
         onLongClicked = { item -> if (item is TileItem.App) hideApp(item.entity) }
     )
@@ -38,39 +51,38 @@ class AllAppsActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         binding = ActivityAllAppsBinding.inflate(layoutInflater)
         setContentView(binding.root)
+        bindYunwanHeader()
 
-        // 应用少的时候（这台电视就 7 个）别摆 8 列留空，按数量算列数让一行铺满
         binding.gridAllApps.layoutManager = GridLayoutManager(this, MAX_COLUMNS)
 
         lifecycleScope.launch {
-            val all = launcherApp.database.launcherDao().getAllVisibleAppsFlow().first()
-            // 第三方在前，系统应用在后，同类按名称排序
-            val sorted = all.sortedWith(
-                compareBy({ isSystem(it.packageName) }, { it.label.lowercase() })
-            )
+            val (sorted, remembered) = withContext(Dispatchers.IO) {
+                val apps = launcherApp.database.launcherDao().getAllVisibleAppsFlow().first()
+                apps.sortedWith(compareBy({ isSystem(it.packageName) }, { it.label.lowercase() })) to
+                    focusPrefs.getString("component", null)
+            }
             binding.tvAllAppsSub.text = "共 ${sorted.size} 个应用"
-            val rows = Math.ceil(sorted.size / MAX_COLUMNS.toDouble()).toInt().coerceAtLeast(1)
-            val columns = Math.ceil(sorted.size / rows.toDouble()).toInt().coerceIn(1, MAX_COLUMNS)
-            (binding.gridAllApps.layoutManager as? GridLayoutManager)?.spanCount = columns
-            binding.gridAllApps.adapter = TileAdapter(
-                sorted.map { TileItem.App(it) }, callbacks, columns,
-                if (columns <= 6) 60 else TILE_SIZE_DP
+            val grid = binding.gridAllApps
+            val manager = grid.layoutManager as GridLayoutManager
+            grid.adapter = TileAdapter(
+                sorted.map { TileItem.App(it) }, callbacks, MAX_COLUMNS, TILE_SIZE_DP,
+                upNeighborId = com.openlauncher.tv.R.id.tab_apps
             )
-            binding.gridAllApps.postDelayed({ focusFirst() }, 120L)
+            if (sorted.isNotEmpty()) {
+                val index = sorted.indexOfFirst { key(it) == remembered }.coerceAtLeast(0)
+                manager.scrollToPositionWithOffset(index, 0)
+                grid.doOnNextLayout {
+                    manager.findViewByPosition(index)?.requestFocus()
+                }
+            }
         }
-    }
-
-    private fun focusFirst() {
-        val manager = binding.gridAllApps.layoutManager as? GridLayoutManager ?: return
-        manager.findViewByPosition(0)?.requestFocus()
-            ?: binding.gridAllApps.postDelayed({ focusFirst() }, 80L)
     }
 
     private companion object {
         /** 小米电视「设置」的包名：它的主页入口慢到不可用，见 [launchApp]。 */
         const val MI_SETTINGS = "com.xiaomi.mitv.settings"
-        const val TILE_SIZE_DP = 52
-        const val MAX_COLUMNS = 8
+        const val TILE_SIZE_DP = 60
+        const val MAX_COLUMNS = 4
     }
 
     private fun isSystem(packageName: String): Boolean = systemCache.getOrPut(packageName) {

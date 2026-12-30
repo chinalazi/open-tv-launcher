@@ -26,8 +26,7 @@ import kotlin.math.abs
  * 所以校时自己做，做成两个动作：
  *
  * 1. **同步阿里时间** —— 向 `ntp.aliyun.com` 取一次标准时间。
- *    能写系统时钟就直接写（需要 SET_TIME 权限，本机固件没开放）；
- *    写不动就把差值记成偏移，只让 launcher 的时钟对上。
+ *    通过本地偏移校准桌面时钟，保留系统时间。
  * 2. **跟随系统** —— 清掉偏移，桌面回到系统时间。
  *
  * 为什么不做手工改年月日时分：遥控器上挪五个字段太难受，而且改的也只是桌面显示，
@@ -117,7 +116,7 @@ class TimeSettingsActivity : AppCompatActivity() {
                 append("现在桌面时间比系统${direction(offset)} ${formatSpan(abs(offset))}。\n")
             }
             append("「同步阿里时间」向 ntp.aliyun.com 取一次标准时间：")
-            append("能改系统时钟就直接改，改不动就让桌面时钟先对齐。\n")
+            append("只校准桌面时钟，系统时间保持不变。\n")
             append("「跟随系统」清掉对齐，桌面回到系统时钟。")
         }
     }
@@ -163,24 +162,13 @@ class TimeSettingsActivity : AppCompatActivity() {
             return
         }
 
-        // 先试真正写系统时钟；这台电视会失败，失败就只对桌面生效
-        val error = AppTime.setSystemTime(this, result.epochMillis)
-        if (error == null) {
-            AppTime.clearOffset(this)
-            renderAll(
-                "系统时钟已按阿里校时改成 ${clockFormat.format(Date(result.epochMillis))}。\n" +
-                    "校时源：${result.source}"
-            )
-            toast("系统时间已同步")
-        } else {
-            AppTime.setOffset(this, diff)
-            renderAll(
-                "已按阿里校时把桌面时钟调${direction(diff)} ${formatSpan(abs(diff))}，桌面立刻正确。\n" +
-                    "系统时钟本身改不动（$error）——普通应用没有这个权限，需要 root 才行。\n" +
-                    "校时源：${result.source}"
-            )
-            toast("桌面时钟已对齐阿里时间")
-        }
+        AppTime.setOffset(this, diff)
+        renderAll(
+            "已按阿里校时把桌面时钟调${direction(diff)} ${formatSpan(abs(diff))}，桌面立刻正确。\n" +
+                "系统时间保持不变。\n" +
+                "校时源：${result.source}"
+        )
+        toast("桌面时钟已对齐阿里时间")
     }
 
     private fun followSystem() {

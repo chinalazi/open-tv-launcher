@@ -7,7 +7,7 @@ import kotlin.math.max
 import kotlin.math.min
 
 /**
- * 首页应用网格：固定格子宽度，按可用宽度分行，**每一行都水平居中**。
+ * 首页应用网格：按实测空间限制格子宽度，按可用宽度分行，**每一行都水平居中**。
  *
  * 为什么不用 RecyclerView + GridLayoutManager：应用只有 7 个时，最后一行会贴着左边排，
  * 右边留一大块空，看着像没做完。这里每行单独算宽度再居中，4+3 也能排成正三角。
@@ -23,7 +23,8 @@ class AppGridLayout @JvmOverloads constructor(
     var columns: Int = 6
 
     /** 单格宽度（px），包含格子两侧的留白。 */
-    var cellWidth: Int = 0
+    var preferredCellWidth: Int = 0
+    private var cellWidth = 0
 
     /** 行间距（px）。 */
     var rowGap: Int = 0
@@ -33,9 +34,7 @@ class AppGridLayout @JvmOverloads constructor(
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
         val width = MeasureSpec.getSize(widthMeasureSpec)
         val available = width - paddingLeft - paddingRight
-        if (cellWidth <= 0 && childCount > 0) {
-            cellWidth = available / columns.coerceAtLeast(1)
-        }
+        cellWidth = fitCellWidth(available, columns, preferredCellWidth)
 
         var tallest = 0
         for (i in 0 until childCount) {
