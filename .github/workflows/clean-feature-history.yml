@@ -1,0 +1,123 @@
+name: Clean feature signing history
+
+on:
+  push:
+    branches: [feat/ui-speed-refactor]
+
+permissions:
+  contents: write
+
+jobs:
+  clean:
+    if: github.ref == 'refs/heads/feat/ui-speed-refactor'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: feat/ui-speed-refactor
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Scrub signing history and lease-push feature only
+        env:
+          BRANCH: feat/ui-speed-refactor
+          GITHUB_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 -m pip install --quiet git-filter-repo
+
+          python3 - <<'PY'
+          import os
+          import re
+          import subprocess
+
+          branch = "refs/heads/feat/ui-speed-refactor"
+          commits = subprocess.check_output(
+              ["git", "rev-list", branch], text=True
+          ).splitlines()
+          secrets = set()
+          assignment = re.compile(
+              r'''(?m)^\s*(?:storePassword|keyPassword)\s*=\s*["']([^"'\n$]+)["']'''
+          )
+          for commit in commits:
+              result = subprocess.run(
+                  ["git", "show", f"{commit}:app/build.gradle.kts"],
+                  text=True,
+                  stdout=subprocess.PIPE,
+                  stderr=subprocess.DEVNULL,
+              )
+              if result.returncode == 0:
+                  secrets.update(assignment.findall(result.stdout))
+          if not secrets:
+              raise SystemExit("no historical signing passwords found")
+          path = "/tmp/signing-secret-replacements.txt"
+          with open(path, "w", encoding="utf-8") as handle:
+              for value in sorted(secrets):
+                  handle.write(value + "==>REDACTED\n")
+          os.chmod(path, 0o600)
+          print(f"historical_signing_passwords={len(secrets)}")
+          PY
+
+          PYTHONPATH="$(python3 -c 'import site; print(site.getsitepackages()[0])')" \
+          python3 -m git_filter_repo \
+            --force \
+            --refs refs/heads/feat/ui-speed-refactor \
+            --path keystore/opentv.p12 \
+            --invert-paths \
+            --replace-text /tmp/signing-secret-replacements.txt \
+            --replace-message /tmp/signing-secret-replacements.txt
+
+          python3 - <<'PY'
+          import subprocess
+
+          branch = "refs/heads/feat/ui-speed-refactor"
+          paths = subprocess.check_output(
+              ["git", "log", branch, "--full-history", "--name-only", "--format="],
+              text=True,
+          )
+          if "keystore/opentv.p12" in paths.splitlines():
+              raise SystemExit("old keystore path remains in feature history")
+          with open("/tmp/signing-secret-replacements.txt", encoding="utf-8") as handle:
+              secrets = [line.rstrip("\n").split("==>", 1)[0] for line in handle]
+          objects = subprocess.check_output(
+              ["git", "rev-list", "--objects", branch], text=True
+          ).splitlines()
+          scanned = 0
+          for row in objects:
+              oid = row.split(" ", 1)[0]
+              kind = subprocess.check_output(
+                  ["git", "cat-file", "-t", oid], text=True
+              ).strip()
+              if kind != "blob":
+                  continue
+              blob = subprocess.check_output(["git", "cat-file", "blob", oid])
+              scanned += 1
+              if any(value.encode() in blob for value in secrets):
+                  raise SystemExit(f"historical signing password remains in blob {oid}")
+          commits = subprocess.check_output(
+              ["git", "rev-list", branch], text=True
+          ).splitlines()
+          for commit in commits:
+              message = subprocess.check_output(
+                  ["git", "cat-file", "commit", commit]
+              )
+              if any(value.encode() in message for value in secrets):
+                  raise SystemExit(f"historical signing password remains in commit {commit}")
+          print(f"clean_feature_blobs_scanned={scanned}")
+          PY
+
+          rm -f .github/workflows/clean-feature-history.yml
+          git add -u .github/workflows/clean-feature-history.yml
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@github-actions@github.com"
+          git commit -m "Remove temporary signing history cleanup workflow"
+
+          remote_url="https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
+          git remote remove origin 2>/dev/null || true
+          git remote add origin "$remote_url"
+          expected=$(git ls-remote origin "refs/heads/${BRANCH}" | awk '{print $1}')
+          test -n "$expected"
+          git push \
+            --force-with-lease="refs/heads/${BRANCH}:${expected}" \
+            origin "HEAD:refs/heads/${BRANCH}"
