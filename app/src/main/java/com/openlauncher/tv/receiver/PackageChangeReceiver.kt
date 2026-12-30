@@ -26,6 +26,8 @@ class PackageChangeReceiver : BroadcastReceiver() {
                 if (!packageName.isNullOrEmpty()) {
                     app.applicationScope.launch {
                         runCatching { app.database.launcherDao().deleteAppsByPackage(packageName) }
+                        // Reconcile if an in-flight scan captured the package before removal.
+                        app.requestScan()
                     }
                 }
             }

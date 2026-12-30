@@ -56,6 +56,7 @@ class AppRepository(
 
         val aliveKeys = HashSet<String>(found.size)
         val inserts = ArrayList<AppItemEntity>()
+        val labels = mutableMapOf<Long, String>()
 
         for ((key, info) in found) {
             val activityInfo = info.activityInfo ?: continue
@@ -77,12 +78,12 @@ class AppRepository(
                     categoryId = defaultCategoryId
                 )
             } else if (old.label != label) {
-                launcherDao.updateLabel(old.id, label)
+                labels[old.id] = label
             }
         }
 
-        if (inserts.isNotEmpty()) {
-            launcherDao.insertAppsIfNotExist(inserts)
+        if (inserts.isNotEmpty() || labels.isNotEmpty()) {
+            launcherDao.applyDiscovery(inserts, labels)
         }
 
         // 清理已卸载 / 组件已失效的残留项（不影响只是暂时被系统隐藏的应用配置）
