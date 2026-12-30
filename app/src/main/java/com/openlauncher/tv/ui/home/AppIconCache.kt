@@ -26,7 +26,14 @@ object AppIconCache {
         cache.get(packageName)?.let { return it.newDrawable(context.resources) }
         return permits.withPermit {
             withContext(Dispatchers.IO) {
-                val icon = runCatching { context.packageManager.getApplicationIcon(packageName) }
+                val pm = context.packageManager
+                val icon = runCatching {
+                    val info = pm.getApplicationInfo(packageName, 0)
+                    if (info.icon == 0) return@withContext null
+                    pm.getResourcesForApplication(info).getDrawableForDensity(
+                        info.icon, maxOf(context.resources.displayMetrics.densityDpi, 320), null
+                    )
+                }.recoverCatching { pm.getApplicationIcon(packageName) }
                     .getOrNull() ?: return@withContext null
                 synchronized(this@AppIconCache) {
                     if (generation.value == version) {

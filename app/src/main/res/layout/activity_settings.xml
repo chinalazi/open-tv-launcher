@@ -8,10 +8,12 @@
         android:layout_width="match_parent"
         android:layout_height="match_parent"
         android:orientation="vertical"
-        android:paddingStart="66dp"
+        android:paddingStart="62dp"
         android:paddingTop="48dp"
-        android:paddingEnd="66dp"
+        android:paddingEnd="62dp"
         android:paddingBottom="48dp">
+
+        <include layout="@layout/yunwan_header" />
 
         <TextView
             android:layout_width="wrap_content"

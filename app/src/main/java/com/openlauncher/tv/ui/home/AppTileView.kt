@@ -31,6 +31,7 @@ class AppTileView @JvmOverloads constructor(
 
     private val iconBox = FrameLayout(context)
     private val iconView = ImageView(context)
+    private val monogram = TextView(context)
     private val labelView = TextView(context)
 
     /** 聚焦回调，交给 RecyclerView 适配器转发给桌面。 */
@@ -49,6 +50,11 @@ class AppTileView @JvmOverloads constructor(
         setBackgroundResource(R.drawable.yunwan_card)
         setPadding(dp(8), dp(10), dp(8), dp(10))
 
+        iconView.background = android.graphics.drawable.GradientDrawable().apply {
+            setColor(0xEEFFFFFF.toInt())
+            cornerRadius = dp(12).toFloat()
+        }
+        iconView.clipToOutline = true
         iconView.scaleType = ImageView.ScaleType.FIT_CENTER
         val tilePx = dp(tileSize)
         val iconPx = dp((tileSize * 0.76f).toInt())
@@ -56,6 +62,13 @@ class AppTileView @JvmOverloads constructor(
             iconView,
             FrameLayout.LayoutParams(iconPx, iconPx, Gravity.CENTER)
         )
+        monogram.apply {
+            gravity = Gravity.CENTER
+            textSize = 22f
+            setTextColor(0xFF074FD3.toInt())
+            visibility = GONE
+        }
+        iconBox.addView(monogram, FrameLayout.LayoutParams(iconPx, iconPx, Gravity.CENTER))
         addView(iconBox, LinearLayout.LayoutParams(tilePx, tilePx))
 
         labelView.apply {
@@ -115,8 +128,8 @@ class AppTileView @JvmOverloads constructor(
             AppIconCache.changes.collectLatest { version ->
                 val icon = AppIconCache.load(context.applicationContext, item.packageName, version)
                 if (boundApp === item && version == AppIconCache.changes.value) {
-                    if (icon != null) iconView.setImageDrawable(icon)
-                    else iconView.setImageResource(android.R.drawable.sym_def_app_icon)
+                    iconView.setImageDrawable(icon)
+                    monogram.visibility = if (icon == null) VISIBLE else GONE
                 }
             }
         }
@@ -125,7 +138,10 @@ class AppTileView @JvmOverloads constructor(
     fun bindApp(item: AppItemEntity) {
         labelView.text = item.label
         boundApp = item
-        iconView.setImageResource(android.R.drawable.sym_def_app_icon)
+        iconView.setImageDrawable(null)
+        val name = item.label.trim().ifEmpty { "?" }
+        monogram.text = name.substring(0, name.offsetByCodePoints(0, 1))
+        monogram.visibility = VISIBLE
         if (isAttachedToWindow) loadIcon()
         iconView.clearColorFilter()
         contentDescription = item.label
@@ -134,6 +150,7 @@ class AppTileView @JvmOverloads constructor(
     fun bindAction(@DrawableRes iconRes: Int, title: String, iconTint: Int? = null) {
         iconJob?.cancel()
         boundApp = null
+        monogram.visibility = GONE
         labelView.text = title
         iconView.setImageResource(iconRes)
         if (iconTint == null) iconView.clearColorFilter() else iconView.setColorFilter(iconTint)

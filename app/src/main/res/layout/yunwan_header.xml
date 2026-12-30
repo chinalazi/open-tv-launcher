@@ -1,0 +1,12 @@
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent" android:layout_height="54dp"
+    android:layout_marginBottom="12dp" android:gravity="center_vertical">
+    <TextView style="@style/YunwanText" android:text="OpenTV" android:textSize="25sp"
+        android:textStyle="bold" android:layout_width="0dp" android:layout_weight="1" />
+    <TextView android:id="@+id/tab_home" style="@style/YunwanTab" android:text="首页" />
+    <TextView android:id="@+id/tab_apps" style="@style/YunwanTab" android:text="应用" />
+    <TextView android:id="@+id/tab_settings" style="@style/YunwanTab" android:text="设置" />
+    <TextClock style="@style/YunwanText" android:layout_width="0dp" android:layout_weight="1"
+        android:gravity="end" android:format12Hour="HH:mm" android:format24Hour="HH:mm"
+        android:textSize="20sp" />
+</LinearLayout>

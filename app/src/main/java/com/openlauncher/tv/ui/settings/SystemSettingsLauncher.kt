@@ -74,21 +74,23 @@ object SystemSettingsLauncher {
             action(Settings.ACTION_BLUETOOTH_SETTINGS)
         )
 
+        // xmen advertises DisplaySoundActivity and ScreenScaleSettingActivity but
+        // neither class exists in its APK. A successful startActivity still crashes.
         Target.DISPLAY -> listOf(
-            component(MI, "$MI.displaysound.DisplaySoundActivity"),
-            component(MI, "$MI.entry.DisplaySoundActivity"),
-            action("com.xiaomi.mitv.settings.DISPLAYSOUND_SETTINGS")
+            action(Settings.ACTION_DISPLAY_SETTINGS),
+            action(Settings.ACTION_SOUND_SETTINGS)
         )
 
-        Target.SOUND -> listOf(
-            component(MI, "$MI.displaysound.DisplaySoundActivity"),
-            component(MI, "$MI.entry.DisplaySoundActivity"),
-            action("com.xiaomi.mitv.settings.DISPLAYSOUND_SETTINGS")
-        )
+        Target.SOUND -> listOf(action(Settings.ACTION_SOUND_SETTINGS))
 
         Target.APPS -> listOf(
+            action(Settings.ACTION_MANAGE_APPLICATIONS_SETTINGS),
             action(Settings.ACTION_APPLICATION_SETTINGS),
-            component("com.android.settings", "com.android.settings.Settings")
+            // Opens the TV manager's app list. No package or deletion request is supplied.
+            action("com.xiaomi.mitv.tvmanager.action.UNINSTALL_APP")
+                .setPackage("com.xiaomi.mitv.tvmanager"),
+            component("com.xiaomi.mitv.tvmanager",
+                "com.xiaomi.mitv.tvmanager.MainTvManagerActivity")
         )
 
         Target.HOME -> listOf(

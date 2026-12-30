@@ -24,4 +24,12 @@
         <item name="android:background">@drawable/yunwan_card</item>
         <item name="android:stateListAnimator">@animator/yunwan_focus</item>
     </style>
+    <style name="YunwanTab" parent="YunwanText">
+        <item name="android:layout_width">92dp</item>
+        <item name="android:layout_height">48dp</item>
+        <item name="android:gravity">center</item>
+        <item name="android:focusable">true</item>
+        <item name="android:background">@drawable/yunwan_tab</item>
+        <item name="android:stateListAnimator">@animator/yunwan_focus</item>
+    </style>
 </resources>

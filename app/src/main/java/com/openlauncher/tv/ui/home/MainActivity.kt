@@ -62,8 +62,11 @@ class MainActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        launcherApp.markStartup("home-create")
         binding = ActivityMainBinding.inflate(layoutInflater)
         setContentView(binding.root)
+        launcherApp.markStartup("home-inflated")
+        binding.root.doOnPreDraw { binding.root.post { launcherApp.markStartup("home-first-frame") } }
 
         focusStore = HomeFocusStore(this)
         focusState = focusStore.load()
@@ -163,6 +166,7 @@ class MainActivity : AppCompatActivity() {
     private fun render(next: List<TileItem.App>) {
         val grid = binding.appGrid
         val firstPass = !hasLoadedData
+        if (firstPass) launcherApp.markStartup("room-selection-ready")
         val focusWasInGrid = grid.hasFocus()
         val keys = next.map { appKey(it.entity) }
         val restoredIndex = reconcileGridIndex(
@@ -209,7 +213,12 @@ class MainActivity : AppCompatActivity() {
         } else if (focusWasInGrid) {
             grid.post { focusGrid(focusState.gridIndex) }
         }
-        grid.doOnPreDraw { grid.post { launcherApp.gridPresented() } }
+        if (firstPass) grid.doOnPreDraw {
+            grid.post {
+                launcherApp.markStartup("grid-first-frame")
+                launcherApp.gridPresented()
+            }
+        }
     }
 
     /**

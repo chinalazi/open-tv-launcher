@@ -13,6 +13,12 @@ import kotlinx.coroutines.withTimeoutOrNull
 
 class LauncherApplication : Application() {
 
+    private val createdAt = android.os.SystemClock.uptimeMillis()
+
+    fun markStartup(stage: String) {
+        android.util.Log.i("OpenTVStartup", "$stage +${android.os.SystemClock.uptimeMillis() - createdAt}ms")
+    }
+
     val applicationScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
     val database by lazy { AppDatabase.getDatabase(this) }
@@ -31,12 +37,17 @@ class LauncherApplication : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        markStartup("application")
         // Empty and all-hidden databases need discovery immediately. Other entry points
         // (boot, settings) may never draw Home, so bound the wait.
         requestScan()
         applicationScope.launch(Dispatchers.IO) {
             if (runCatching { database.launcherDao().hasVisibleApps() }.getOrDefault(false)) {
-                withTimeoutOrNull(1500) { firstGrid.await() }
+                withTimeoutOrNull(1500) {
+                    firstGrid.await()
+                    // Give the cached grid and its first icons time to draw before package scans.
+                    kotlinx.coroutines.delay(300)
+                }
             }
             // A package change during a scan schedules one trailing reconciliation.
             for (request in scans) {
