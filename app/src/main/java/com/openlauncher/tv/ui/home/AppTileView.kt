@@ -14,6 +14,11 @@ import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.annotation.DrawableRes
+import androidx.lifecycle.findViewTreeLifecycleOwner
+import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.launch
 import com.openlauncher.tv.data.local.AppItemEntity
 
 /**
@@ -89,15 +94,48 @@ class AppTileView @JvmOverloads constructor(
         )
     }
 
+    private var boundApp: AppItemEntity? = null
+    private var iconJob: Job? = null
+
+    override fun onAttachedToWindow() {
+        super.onAttachedToWindow()
+        loadIcon()
+    }
+
+    override fun onDetachedFromWindow() {
+        iconJob?.cancel()
+        iconJob = null
+        super.onDetachedFromWindow()
+    }
+
+    private fun loadIcon() {
+        iconJob?.cancel()
+        val item = boundApp ?: return
+        val owner = findViewTreeLifecycleOwner() ?: return
+        iconJob = owner.lifecycleScope.launch {
+            AppIconCache.changes.collectLatest { version ->
+                val icon = AppIconCache.load(context.applicationContext, item.packageName, version)
+                if (boundApp === item && version == AppIconCache.changes.value) {
+                    if (icon != null) iconView.setImageDrawable(icon)
+                    else iconView.setImageResource(android.R.drawable.sym_def_app_icon)
+                }
+            }
+        }
+    }
+
     fun bindApp(item: AppItemEntity) {
         labelView.text = item.label
-        iconView.setImageDrawable(AppIconCache.get(context, item.packageName))
+        boundApp = item
+        iconView.setImageResource(android.R.drawable.sym_def_app_icon)
+        if (isAttachedToWindow) loadIcon()
         iconView.clearColorFilter()
         contentDescription = item.label
         buildBackground()
     }
 
     fun bindAction(@DrawableRes iconRes: Int, title: String, iconTint: Int? = null) {
+        iconJob?.cancel()
+        boundApp = null
         labelView.text = title
         iconView.setImageResource(iconRes)
         if (iconTint == null) iconView.clearColorFilter() else iconView.setColorFilter(iconTint)
