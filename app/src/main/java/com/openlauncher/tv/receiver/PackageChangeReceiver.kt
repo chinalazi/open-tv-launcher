@@ -14,9 +14,7 @@ class PackageChangeReceiver : BroadcastReceiver() {
         when (intent.action) {
             Intent.ACTION_PACKAGE_ADDED,
             Intent.ACTION_PACKAGE_REPLACED -> {
-                app.applicationScope.launch {
-                    runCatching { app.appRepository.scanAndSyncInstalledApps() }
-                }
+                app.requestScan()
             }
 
             Intent.ACTION_PACKAGE_REMOVED -> {
@@ -31,9 +29,7 @@ class PackageChangeReceiver : BroadcastReceiver() {
             }
 
             Intent.ACTION_BOOT_COMPLETED -> {
-                app.applicationScope.launch {
-                    runCatching { app.appRepository.scanAndSyncInstalledApps() }
-                }
+                app.requestScan()
             }
         }
     }

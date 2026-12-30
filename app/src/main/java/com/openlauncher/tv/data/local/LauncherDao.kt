@@ -34,6 +34,9 @@ interface LauncherDao {
     suspend fun moveAppsToCategory(oldCategoryId: Long, newCategoryId: Long)
 
     // === 应用项操作 ===
+    @Query("SELECT EXISTS(SELECT 1 FROM app_items WHERE isHidden = 0)")
+    suspend fun hasVisibleApps(): Boolean
+
     @Query("SELECT * FROM app_items")
     suspend fun getAllApps(): List<AppItemEntity>
 

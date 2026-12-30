@@ -21,7 +21,12 @@ import com.openlauncher.tv.databinding.ActivityMainBinding
 import com.openlauncher.tv.ui.allapps.AllAppsActivity
 import com.openlauncher.tv.ui.settings.SettingsActivity
 import com.openlauncher.tv.ui.settings.SystemSettingsLauncher
-import kotlinx.coroutines.flow.combine
+import androidx.core.view.doOnPreDraw
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -39,13 +44,10 @@ class MainActivity : AppCompatActivity() {
     private lateinit var binding: ActivityMainBinding
     private val launcherApp: LauncherApplication get() = application as LauncherApplication
 
-    private var categories: List<CategoryEntity> = emptyList()
     private var items: List<TileItem> = emptyList()
 
-    private var lastSignature: String? = null
     private var focusedPosition = 0
 
-    private val systemCache = HashMap<String, Boolean>()
     private val statusHandler = Handler(Looper.getMainLooper())
     private var ticker: Runnable? = null
 
@@ -113,28 +115,30 @@ class MainActivity : AppCompatActivity() {
     // ---- 宫格 -------------------------------------------------------------------
 
     private fun observeData() {
-        val dao = launcherApp.database.launcherDao()
         lifecycleScope.launch {
-            combine(
-                dao.getAllCategoriesFlow(),
-                dao.getAllVisibleAppsFlow()
-            ) { categoryList, appList -> categoryList to appList }
-                .collect { (categoryList, appList) -> render(categoryList, appList) }
+            val dao = withContext(Dispatchers.IO) { launcherApp.database.launcherDao() }
+            dao.getAllVisibleAppsFlow()
+                .map { rows ->
+                    val flags = HashMap<String, Boolean>()
+                    selectHome(rows, HOME_SLOTS) { row ->
+                        flags.getOrPut(row.packageName) { isThirdParty(row.packageName) }
+                    }.map { TileItem.App(it) }
+                }
+                .flowOn(Dispatchers.IO)
+                .distinctUntilChanged()
+                .collect { render(it) }
         }
     }
 
-    private fun render(categoryList: List<CategoryEntity>, appList: List<AppItemEntity>) {
-        val signature = appList.joinToString("|") { "${it.id}:${it.label}" }
-        if (signature == lastSignature) return
-        val first = lastSignature == null
-        lastSignature = signature
-        categories = categoryList
-
-        // 第三方排在前面，顺序沿用数据库里的整理结果；一屏最多 12 个
-        items = appList
-            .sortedBy { if (isThirdParty(it.packageName)) 0 else 1 }
-            .take(HOME_SLOTS)
-            .map { TileItem.App(it) }
+    private fun render(next: List<TileItem.App>) {
+        val grid = binding.appGrid
+        val restore = items.isEmpty() || grid.hasFocus()
+        val previous = (items.getOrNull(focusedPosition) as? TileItem.App)?.entity
+        val match = next.indexOfFirst {
+            previous != null && it.entity.packageName == previous.packageName && it.entity.activityName == previous.activityName
+        }
+        focusedPosition = if (match >= 0) match else focusedPosition.coerceAtMost(next.lastIndex.coerceAtLeast(0))
+        items = next
 
         // 应用少的时候别硬摆 6 列留一片空：按数量算列数与图标尺寸，让每行都尽量满
         val spec = gridSpec(items.size)
@@ -145,8 +149,12 @@ class MainActivity : AppCompatActivity() {
         items.forEachIndexed { index, item ->
             binding.appGrid.addView(makeTile(item, index, spec))
         }
-        val target = if (first) 0 else focusedPosition
-        binding.appGrid.post { focusGrid(target) }
+        if (next.isEmpty()) {
+            if (!binding.root.hasFocus()) binding.btnAllApps.requestFocus()
+            return
+        }
+        if (restore) grid.post { if (items === next) focusGrid(focusedPosition) }
+        grid.doOnPreDraw { grid.post { launcherApp.gridPresented() } }
     }
 
     private fun makeTile(item: TileItem, index: Int, spec: GridSpec): AppTileView {
@@ -217,12 +225,11 @@ class MainActivity : AppCompatActivity() {
     }
 
     /** 系统预装的算「非第三方」，首页优先放用户自己装的。 */
-    private fun isThirdParty(packageName: String): Boolean = systemCache.getOrPut(packageName) {
+    private fun isThirdParty(packageName: String): Boolean =
         runCatching {
             val info = packageManager.getApplicationInfo(packageName, 0)
             (info.flags and ApplicationInfo.FLAG_SYSTEM) == 0
         }.getOrDefault(true)
-    }
 
     // ---- 交互 -------------------------------------------------------------------
 
@@ -247,7 +254,10 @@ class MainActivity : AppCompatActivity() {
             .setTitle(entity.label)
             .setItems(arrayOf("移动到其他分类", "在桌面隐藏")) { _, which ->
                 when (which) {
-                    0 -> showMoveDialog(entity)
+                    0 -> lifecycleScope.launch {
+                        val categories = launcherApp.database.launcherDao().getAllCategories()
+                        if (!isFinishing && !isDestroyed) showMoveDialog(entity, categories)
+                    }
                     1 -> hideApp(entity)
                 }
             }
@@ -255,7 +265,7 @@ class MainActivity : AppCompatActivity() {
             .show()
     }
 
-    private fun showMoveDialog(entity: AppItemEntity) {
+    private fun showMoveDialog(entity: AppItemEntity, categories: List<CategoryEntity>) {
         val targets = categories.filter { it.id != entity.categoryId }
         if (targets.isEmpty()) {
             toast("还没有其他分类，可到「设置 → 桌面与分类」新建")
