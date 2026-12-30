@@ -1,0 +1,22 @@
+<selector xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:state_focused="true">
+        <set>
+            <objectAnimator android:propertyName="scaleX" android:valueTo="1.05"
+                android:valueType="floatType" android:duration="210"
+                android:interpolator="@interpolator/yunwan_ease" />
+            <objectAnimator android:propertyName="scaleY" android:valueTo="1.05"
+                android:valueType="floatType" android:duration="210"
+                android:interpolator="@interpolator/yunwan_ease" />
+        </set>
+    </item>
+    <item>
+        <set>
+            <objectAnimator android:propertyName="scaleX" android:valueTo="1"
+                android:valueType="floatType" android:duration="210"
+                android:interpolator="@interpolator/yunwan_ease" />
+            <objectAnimator android:propertyName="scaleY" android:valueTo="1"
+                android:valueType="floatType" android:duration="210"
+                android:interpolator="@interpolator/yunwan_ease" />
+        </set>
+    </item>
+</selector>

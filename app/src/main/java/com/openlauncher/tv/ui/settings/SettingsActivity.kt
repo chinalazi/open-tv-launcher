@@ -123,7 +123,15 @@ class SettingsActivity : AppCompatActivity() {
         row.rowTitle.text = title
         row.rowValue.text = value
         row.rowBody.setOnClickListener { onClick() }
-        binding.settingsList.addView(row.root)
+        val index = binding.settingsList.childCount
+        val params = android.widget.GridLayout.LayoutParams(
+            android.widget.GridLayout.spec(index / 2),
+            android.widget.GridLayout.spec(index % 2, 1f)
+        ).apply {
+            width = 0
+            height = android.view.ViewGroup.LayoutParams.WRAP_CONTENT
+        }
+        binding.settingsList.addView(row.root, params)
         if (firstRow == null) firstRow = row.rowBody
         return row.rowValue
     }

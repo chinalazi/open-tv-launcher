@@ -1,251 +1,72 @@
-<?xml version="1.0" encoding="utf-8"?>
-<FrameLayout xmlns:app="http://schemas.android.com/apk/res-auto"
-    xmlns:android="http://schemas.android.com/apk/res/android"
-    android:layout_width="match_parent"
-    android:layout_height="match_parent"
-    android:background="@color/bg_root">
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent" android:layout_height="match_parent"
+    android:background="@drawable/yunwan_sky" android:orientation="horizontal"
+    android:padding="48dp">
 
-    <LinearLayout
-        android:layout_width="match_parent"
-        android:layout_height="match_parent"
-        android:orientation="horizontal"
-        android:paddingStart="48dp"
-        android:paddingTop="32dp"
-        android:paddingEnd="48dp"
-        android:paddingBottom="28dp">
+    <LinearLayout android:id="@+id/nav_rail"
+        android:layout_width="218dp" android:layout_height="match_parent"
+        android:orientation="vertical" android:gravity="center_horizontal"
+        android:background="@drawable/yunwan_glass" android:padding="10dp">
+        <TextView style="@style/YunwanText" android:text="OpenTV"
+            android:textStyle="bold" android:textColor="#074FD3" android:textSize="22sp" />
+        <TextView android:id="@+id/clock_time" style="@style/YunwanText"
+            android:textStyle="bold" android:textSize="62sp" android:text="--:--"
+            android:letterSpacing="-0.04" android:includeFontPadding="false" />
+        <TextView android:id="@+id/clock_date" style="@style/YunwanText"
+            android:layout_marginBottom="14dp" />
 
-        <LinearLayout
-            android:id="@+id/nav_rail"
-            android:layout_width="218dp"
-            android:layout_height="match_parent"
-            android:background="@drawable/bg_nav_panel"
-            android:orientation="vertical"
-            android:paddingStart="14dp"
-            android:paddingTop="28dp"
-            android:paddingEnd="14dp"
-            android:paddingBottom="24dp">
-
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginStart="18dp"
-                android:fontFamily="sans-serif-medium"
-                android:letterSpacing="0.18"
-                android:text="OPEN TV"
-                android:textColor="@color/accent"
-                android:textSize="13dp" />
-
-            <TextView
-                android:id="@+id/clock_time"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginStart="18dp"
-                android:layout_marginTop="16dp"
-                android:fontFamily="sans-serif-light"
-                android:includeFontPadding="false"
-                android:letterSpacing="-0.02"
-                android:text="--:--"
-                android:textColor="@color/text_primary"
-                android:textSize="37dp" />
-
-            <TextView
-                android:id="@+id/clock_date"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginStart="18dp"
-                android:layout_marginTop="7dp"
-                android:includeFontPadding="false"
-                android:textColor="@color/text_secondary"
-                android:textSize="12dp" />
-
-            <Space
-                android:layout_width="1dp"
-                android:layout_height="26dp" />
-
-            <LinearLayout android:id="@+id/btn_network" style="@style/HomeNavButton">
-                <ImageView
-                    android:layout_width="25dp"
-                    android:layout_height="25dp"
-                    android:contentDescription="网络连接"
-                    android:src="@drawable/ic_wifi"
-                    app:tint="@color/accent" />
-                <TextView style="@style/HomeNavLabel" android:text="网络连接" />
-            </LinearLayout>
-
-            <LinearLayout android:id="@+id/btn_categories" style="@style/HomeNavButton">
-                <ImageView
-                    android:layout_width="25dp"
-                    android:layout_height="25dp"
-                    android:contentDescription="分类管理"
-                    android:src="@drawable/ic_desktop"
-                    app:tint="@color/accent" />
-                <TextView style="@style/HomeNavLabel" android:text="分类管理" />
-            </LinearLayout>
-
-            <LinearLayout android:id="@+id/btn_all_apps" style="@style/HomeNavButton">
-                <ImageView
-                    android:layout_width="25dp"
-                    android:layout_height="25dp"
-                    android:contentDescription="全部应用"
-                    android:src="@drawable/ic_grid9"
-                    app:tint="@color/accent" />
-                <TextView style="@style/HomeNavLabel" android:text="全部应用" />
-            </LinearLayout>
-
-            <LinearLayout android:id="@+id/btn_settings" style="@style/HomeNavButton">
-                <ImageView
-                    android:layout_width="25dp"
-                    android:layout_height="25dp"
-                    android:contentDescription="设置"
-                    android:src="@drawable/ic_gear"
-                    app:tint="@color/accent" />
-                <TextView style="@style/HomeNavLabel" android:text="设置" />
-            </LinearLayout>
-
-            <Space
-                android:layout_width="1dp"
-                android:layout_height="0dp"
-                android:layout_weight="1" />
-
-            <TextView
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:lineSpacingExtra="3dp"
-                android:paddingStart="18dp"
-                android:paddingEnd="18dp"
-                android:text="方向键移动\nOK 确认 · Back 返回"
-                android:textColor="@color/empty_text"
-                android:textSize="11dp" />
+        <LinearLayout android:id="@+id/btn_network" style="@style/YunwanNav">
+            <ImageView style="@style/YunwanIcon" android:src="@drawable/ic_wifi" app:tint="#074FD3" />
+            <TextView style="@style/YunwanText" android:text="网络连接" />
         </LinearLayout>
-
-        <LinearLayout
-            android:layout_width="0dp"
-            android:layout_height="match_parent"
-            android:layout_marginStart="38dp"
-            android:layout_weight="1"
-            android:orientation="vertical">
-
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:gravity="center_vertical"
-                android:orientation="horizontal">
-
-                <LinearLayout
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:orientation="vertical">
-                    <TextView
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:fontFamily="sans-serif-medium"
-                        android:text="我的应用"
-                        android:textColor="@color/text_primary"
-                        android:textSize="28dp" />
-                    <TextView
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="7dp"
-                        android:text="常用应用，一屏直达"
-                        android:textColor="@color/text_secondary"
-                        android:textSize="14dp" />
-                </LinearLayout>
-
-                <TextView
-                    android:id="@+id/app_count"
-                    android:layout_width="wrap_content"
-                    android:layout_height="36dp"
-                    android:background="@drawable/bg_count_pill"
-                    android:gravity="center"
-                    android:minWidth="70dp"
-                    android:paddingStart="18dp"
-                    android:paddingEnd="18dp"
-                    android:text="0 个应用"
-                    android:textColor="@color/accent"
-                    android:textSize="14dp" />
-            </LinearLayout>
-
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="20dp"
-                android:background="@drawable/bg_focus_summary"
-                android:gravity="center_vertical"
-                android:orientation="horizontal"
-                android:paddingStart="22dp"
-                android:paddingTop="15dp"
-                android:paddingEnd="22dp"
-                android:paddingBottom="15dp">
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:fontFamily="sans-serif-medium"
-                    android:text="当前焦点"
-                    android:textColor="@color/text_secondary"
-                    android:textSize="12dp" />
-                <TextView
-                    android:id="@+id/focus_summary_title"
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_marginStart="18dp"
-                    android:layout_weight="1"
-                    android:ellipsize="end"
-                    android:maxLines="1"
-                    android:text="网络连接"
-                    android:textColor="@color/text_primary"
-                    android:textSize="17dp" />
-                <TextView
-                    android:id="@+id/focus_summary_meta"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="导航 1 / 4"
-                    android:textColor="@color/text_secondary"
-                    android:textSize="12dp" />
-            </LinearLayout>
-
-            <FrameLayout
-                android:layout_width="match_parent"
-                android:layout_height="0dp"
-                android:layout_marginTop="8dp"
-                android:layout_weight="1">
-
-                <com.openlauncher.tv.ui.home.AppGridLayout
-                    android:id="@+id/app_grid"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_gravity="center" />
-
-                <LinearLayout
-                    android:id="@+id/empty_state"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_gravity="center"
-                    android:gravity="center"
-                    android:orientation="vertical"
-                    android:visibility="gone">
-                    <ImageView
-                        android:layout_width="46dp"
-                        android:layout_height="46dp"
-                        android:contentDescription="暂无应用"
-                        android:src="@drawable/ic_apps"
-                        app:tint="@color/empty_text" />
-                    <TextView
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="18dp"
-                        android:text="这里还没有应用"
-                        android:textColor="@color/text_primary"
-                        android:textSize="20dp" />
-                    <TextView
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="8dp"
-                        android:text="到「全部应用」查看已安装应用，或从「分类管理」恢复隐藏项目"
-                        android:textColor="@color/text_secondary"
-                        android:textSize="13dp" />
-                </LinearLayout>
-            </FrameLayout>
+        <LinearLayout android:id="@+id/btn_categories" style="@style/YunwanNav">
+            <ImageView style="@style/YunwanIcon" android:src="@drawable/ic_desktop" app:tint="#074FD3" />
+            <TextView style="@style/YunwanText" android:text="分类管理" />
+        </LinearLayout>
+        <LinearLayout android:id="@+id/btn_all_apps" style="@style/YunwanNav">
+            <ImageView style="@style/YunwanIcon" android:src="@drawable/ic_grid9" app:tint="#074FD3" />
+            <TextView style="@style/YunwanText" android:text="全部应用" />
+        </LinearLayout>
+        <LinearLayout android:id="@+id/btn_settings" style="@style/YunwanNav">
+            <ImageView style="@style/YunwanIcon" android:src="@drawable/ic_gear" app:tint="#074FD3" />
+            <TextView style="@style/YunwanText" android:text="设置" />
         </LinearLayout>
     </LinearLayout>
-</FrameLayout>
+
+    <LinearLayout android:layout_width="0dp" android:layout_weight="1"
+        android:layout_height="match_parent" android:layout_marginStart="38dp"
+        android:orientation="vertical">
+        <LinearLayout android:layout_width="match_parent" android:layout_height="112dp"
+            android:background="@drawable/yunwan_glass" android:gravity="center_vertical"
+            android:paddingLeft="24dp" android:paddingRight="24dp">
+            <LinearLayout android:layout_width="0dp" android:layout_weight="1"
+                android:layout_height="wrap_content" android:orientation="vertical">
+                <TextView android:id="@+id/focus_summary_meta" style="@style/YunwanText"
+                    android:textColor="#074FD3" />
+                <TextView android:id="@+id/focus_summary_title" style="@style/YunwanText"
+                    android:textSize="32sp" android:maxLines="1" android:ellipsize="end" />
+            </LinearLayout>
+            <ImageView android:layout_width="56dp" android:layout_height="56dp"
+                android:src="@drawable/ic_apps" android:contentDescription="@null" app:tint="#074FD3" />
+        </LinearLayout>
+        <LinearLayout android:layout_width="match_parent" android:layout_height="66dp"
+            android:gravity="center_vertical">
+            <TextView style="@style/YunwanText" android:layout_width="0dp"
+                android:layout_weight="1" android:textSize="32sp" android:text="常用应用" />
+            <TextView android:id="@+id/app_count" style="@style/YunwanText" />
+        </LinearLayout>
+        <FrameLayout android:layout_width="match_parent" android:layout_height="0dp"
+            android:layout_weight="1">
+            <com.openlauncher.tv.ui.home.AppGridLayout
+                android:id="@+id/app_grid" android:layout_width="match_parent"
+                android:clipChildren="false" android:clipToPadding="false"
+                android:paddingTop="4dp" android:paddingBottom="4dp"
+                android:layout_height="wrap_content" android:layout_gravity="center" />
+            <TextView android:id="@+id/empty_state" style="@style/YunwanText"
+                android:layout_gravity="center" android:background="@drawable/yunwan_glass"
+                android:padding="20dp" android:visibility="gone"
+                android:text="这里还没有应用，请到「全部应用」或「分类管理」查看" />
+        </FrameLayout>
+    </LinearLayout>
+</LinearLayout>

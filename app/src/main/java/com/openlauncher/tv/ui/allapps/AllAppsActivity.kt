@@ -39,7 +39,6 @@ class AllAppsActivity : AppCompatActivity() {
         binding = ActivityAllAppsBinding.inflate(layoutInflater)
         setContentView(binding.root)
 
-        // 应用少的时候（这台电视就 7 个）别摆 8 列留空，按数量算列数让一行铺满
         binding.gridAllApps.layoutManager = GridLayoutManager(this, MAX_COLUMNS)
 
         lifecycleScope.launch {
@@ -54,7 +53,7 @@ class AllAppsActivity : AppCompatActivity() {
             (binding.gridAllApps.layoutManager as? GridLayoutManager)?.spanCount = columns
             binding.gridAllApps.adapter = TileAdapter(
                 sorted.map { TileItem.App(it) }, callbacks, columns,
-                if (columns <= 6) 60 else TILE_SIZE_DP
+                TILE_SIZE_DP
             )
             binding.gridAllApps.postDelayed({ focusFirst() }, 120L)
         }
@@ -69,8 +68,8 @@ class AllAppsActivity : AppCompatActivity() {
     private companion object {
         /** 小米电视「设置」的包名：它的主页入口慢到不可用，见 [launchApp]。 */
         const val MI_SETTINGS = "com.xiaomi.mitv.settings"
-        const val TILE_SIZE_DP = 52
-        const val MAX_COLUMNS = 8
+        const val TILE_SIZE_DP = 68
+        const val MAX_COLUMNS = 4
     }
 
     private fun isSystem(packageName: String): Boolean = systemCache.getOrPut(packageName) {

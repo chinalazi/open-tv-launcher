@@ -180,7 +180,7 @@ class MainActivity : AppCompatActivity() {
 
         grid.columns = spec.columns
         grid.preferredCellWidth = dp(spec.itemWidthDp)
-        grid.rowGap = dp(9)
+        grid.rowGap = dp(12)
         rebuildingGrid = true
         try {
             renderTiles(next, keys, spec)
@@ -378,14 +378,14 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun gridSpec(count: Int): GridSpec {
-        if (count <= 0) return GridSpec(COLUMNS, 81, 138)
+        if (count <= 0) return GridSpec(COLUMNS, 58, 100)
         val rows = if (count <= 6) 1 else 2
         val columns = Math.ceil(count / rows.toDouble()).toInt().coerceIn(1, 6)
         return when (columns) {
-            1, 2, 3 -> GridSpec(columns, 118, 190)
-            4 -> GridSpec(4, 100, 170)
-            5 -> GridSpec(5, 90, 150)
-            else -> GridSpec(6, 81, 138)
+            1, 2, 3 -> GridSpec(columns, 68, 196)
+            4 -> GridSpec(4, 68, 150)
+            5 -> GridSpec(5, 62, 120)
+            else -> GridSpec(6, 58, 100)
         }
     }
 
