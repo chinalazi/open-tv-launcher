@@ -556,8 +556,8 @@ ConfigurationManager.getService() 在主线程每 500ms 轮询一次，连续 ge
   小米电视没有实现 `android.settings.SETTINGS`（ActivityNotFound），需要 `com.xiaomi.mitv.settings.SETTINGS`。
   Wi-Fi / 蓝牙 / 图像声音 子页面均可正常拉起；设置主页是弹窗型 Activity，第三方拉起会被系统收回，
   因此桌面「系统设置」改为进入应用内设置页。
-- **签名**：提供外部配置时 debug 和 release 共用该签名，未提供时 debug 使用本机调试签名。
-- **调试支持**：debug 包内置 `com.openlauncher.tv.DEBUG` 广播（lock / reset / pin / sysset），并随 Release 发布。
+- **签名**：release 使用外部正式签名，debug 始终使用独立调试签名。
+- **调试支持**：debug 包内置 `com.openlauncher.tv.DEBUG` 广播（lock / reset / pin / sysset），仅限本地联调，禁止随 Release 发布。
 
 ## 版本 1.1.2（代码清理）
 

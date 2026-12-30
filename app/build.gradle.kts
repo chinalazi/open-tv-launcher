@@ -28,7 +28,7 @@ android {
     }
 
     signingConfigs {
-        create("shared") {
+        create("production") {
             storeFile = signingValue("OPENTV_STORE_FILE")?.let { rootProject.file(it) }
             storePassword = signingValue("OPENTV_STORE_PASSWORD")
             keyAlias = "opentv"
@@ -40,17 +40,13 @@ android {
     buildTypes {
         release {
             isMinifyEnabled = false
-            signingConfig = signingConfigs.getByName("shared")
+            signingConfig = signingConfigs.getByName("production")
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
             )
         }
-        debug {
-            if (signingValue("OPENTV_STORE_FILE") != null) {
-                signingConfig = signingConfigs.getByName("shared")
-            }
-        }
+        // Debug always uses the Android debug key, even when release credentials exist.
     }
 
     compileOptions {

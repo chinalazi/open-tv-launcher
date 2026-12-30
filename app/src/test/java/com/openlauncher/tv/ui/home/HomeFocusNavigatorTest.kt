@@ -159,4 +159,17 @@ class HomeFocusNavigatorTest {
             )
         }
     }
+
+    @Test
+    fun adaptiveWidthIncludesFocusAndCanGrowAgain() {
+        for (columns in 1..6) {
+            for (width in listOf(608, 1216, 1920)) {
+                val cell = fitCellWidth(width, columns, 380)
+                assertEquals(true, columns * cell + cell * 0.05 + 2 <= width)
+            }
+        }
+        assertEquals(299, fitCellWidth(1216, 4, 340))
+        assertEquals(200, fitCellWidth(1216, 6, 276))
+        assertEquals(276, fitCellWidth(1920, 6, 276))
+    }
 }

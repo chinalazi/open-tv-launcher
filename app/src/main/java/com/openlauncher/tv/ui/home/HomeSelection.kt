@@ -16,3 +16,9 @@ internal fun <T> selectHome(rows: List<T>, limit: Int, isUserApp: (T) -> Boolean
     selected.addAll(system.take(limit - selected.size))
     return selected
 }
+
+// The focused tile grows 2.5% on either edge. Reserve one extra pixel per side for rounding.
+internal fun fitCellWidth(available: Int, columns: Int, preferred: Int): Int {
+    val limit = ((available - 2).coerceAtLeast(0) * 100L / (columns.coerceAtLeast(1) * 100 + 5)).toInt()
+    return if (preferred > 0) minOf(preferred, limit) else limit
+}

@@ -112,7 +112,7 @@ class MainActivity : AppCompatActivity() {
         )
         railViews.forEachIndexed { index, view ->
             view.setOnFocusChangeListener { _, focused ->
-                if (focused) {
+                if (focused && hasLoadedData && !rebuildingGrid) {
                     updateFocusState(
                         focusState.copy(zone = HomeZone.RAIL, railIndex = index)
                     )
@@ -158,6 +158,8 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    private var rebuildingGrid = false
+
     private fun render(next: List<TileItem.App>) {
         val grid = binding.appGrid
         val firstPass = !hasLoadedData
@@ -172,14 +174,19 @@ class MainActivity : AppCompatActivity() {
 
         items = next
         hasLoadedData = true
-        rememberedGridKey = keys.getOrNull(restoredIndex)
+        if (keys.isNotEmpty()) rememberedGridKey = keys[restoredIndex]
         binding.appCount.text = "${next.size} 个应用"
         binding.emptyState.visibility = if (next.isEmpty()) View.VISIBLE else View.GONE
 
         grid.columns = spec.columns
-        grid.cellWidth = dp(spec.itemWidthDp)
+        grid.preferredCellWidth = dp(spec.itemWidthDp)
         grid.rowGap = dp(9)
-        renderTiles(next, keys, spec)
+        rebuildingGrid = true
+        try {
+            renderTiles(next, keys, spec)
+        } finally {
+            rebuildingGrid = false
+        }
 
         focusNavigator = HomeFocusNavigator(
             railCount = railViews.size,
@@ -253,13 +260,28 @@ class MainActivity : AppCompatActivity() {
         tile.setOnClickListener {
             items.firstOrNull { appKey(it.entity) == key }?.let(::onTileClicked)
         }
+        var longClickHandled = false
         tile.setOnLongClickListener {
+            longClickHandled = true
             items.firstOrNull { appKey(it.entity) == key }?.let(::onTileLongClicked)
             true
         }
         tile.focusChanged = { focused -> if (focused) onGridFocused(key) }
         tile.setOnKeyListener { view, keyCode, event ->
-            handleDirectionKey(view, keyCode, event)
+            // Some remotes send FLAG_LONG_PRESS before View's timeout callback.
+            if (keyCode == KeyEvent.KEYCODE_DPAD_CENTER || keyCode == KeyEvent.KEYCODE_ENTER) {
+                if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) {
+                    longClickHandled = false
+                }
+                if (event.action == KeyEvent.ACTION_DOWN && event.isLongPress && !longClickHandled) {
+                    view.cancelLongPress()
+                    view.isPressed = false
+                    view.performLongClick()
+                }
+                longClickHandled
+            } else {
+                handleDirectionKey(view, keyCode, event)
+            }
         }
         return tile
     }
@@ -347,7 +369,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun persistFocus() {
-        if (!::focusStore.isInitialized) return
+        if (!::focusStore.isInitialized || !hasLoadedData) return
         focusStore.save(focusState, rememberedGridKey)
     }
 

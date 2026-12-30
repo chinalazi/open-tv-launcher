@@ -94,6 +94,20 @@ class AppTileView @JvmOverloads constructor(
         )
     }
 
+    override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+        if (MeasureSpec.getMode(widthMeasureSpec) == MeasureSpec.EXACTLY) {
+            val inner = (MeasureSpec.getSize(widthMeasureSpec) - paddingLeft - paddingRight).coerceAtLeast(0)
+            val side = minOf(dp(tileSize), inner)
+            iconBox.layoutParams.apply { width = side; height = side }
+            iconView.layoutParams.apply { width = (side * 0.56f).toInt(); height = width }
+            val labelWidth = labelView.paint.measureText(labelView.text.toString())
+            labelView.textScaleX = if (labelWidth > 0) {
+                ((inner - 2) * labelView.textScaleX / labelWidth).coerceIn(0.8f, 1f)
+            } else 1f
+        }
+        super.onMeasure(widthMeasureSpec, heightMeasureSpec)
+    }
+
     private var boundApp: AppItemEntity? = null
     private var iconJob: Job? = null
 
