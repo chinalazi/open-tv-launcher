@@ -7,6 +7,10 @@
     <color name="text_primary">#E9F2ED</color>
     <color name="text_secondary">#8CA096</color>
     <color name="accent">#35D08B</color>
+    <color name="accent_soft">#1735D08B</color>
+    <color name="nav_focus">#2435D08B</color>
+    <color name="surface_outline">#1FFFFFFF</color>
+    <color name="empty_text">#71847A</color>
 
     <!-- 极简版层级：全靠半透明白叠出来，不再有实心卡片 -->
     <color name="min_tile">#12FFFFFF</color>

@@ -10,8 +10,10 @@ import android.view.KeyEvent
 import android.view.View
 import android.view.ViewGroup
 import android.widget.Toast
+import androidx.activity.OnBackPressedCallback
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.view.doOnPreDraw
 import androidx.lifecycle.lifecycleScope
 import com.openlauncher.tv.R
 import com.openlauncher.tv.app.LauncherApplication
@@ -19,35 +21,38 @@ import com.openlauncher.tv.data.local.AppItemEntity
 import com.openlauncher.tv.data.local.CategoryEntity
 import com.openlauncher.tv.databinding.ActivityMainBinding
 import com.openlauncher.tv.ui.allapps.AllAppsActivity
+import com.openlauncher.tv.ui.settings.CategoryManagerActivity
 import com.openlauncher.tv.ui.settings.SettingsActivity
 import com.openlauncher.tv.ui.settings.SystemSettingsLauncher
-import androidx.core.view.doOnPreDraw
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-/**
- * 极简桌面。
- *
- * 一屏只做三件事：显示时间、把应用摆出来、给三个入口（网络 / 全部应用 / 设置）。
- * 没有背景图、没有网络监视器、没有桌面宠物，也没有分类货架 ——
- * 那些都收进「设置」和「全部应用」里了。
- */
+/** TV home screen with deterministic D-pad routing between a persistent rail and app grid. */
 class MainActivity : AppCompatActivity() {
 
     private lateinit var binding: ActivityMainBinding
     private val launcherApp: LauncherApplication get() = application as LauncherApplication
 
-    private var items: List<TileItem> = emptyList()
+    private lateinit var focusStore: HomeFocusStore
+    private var focusState = HomeFocusState()
+    private var focusNavigator: HomeFocusNavigator? = null
+    private var rememberedGridKey: String? = null
+    private var hasLoadedData = false
 
-    private var focusedPosition = 0
+    private var items: List<TileItem.App> = emptyList()
+    private val tiles = HashMap<String, AppTileView>()
+    private val boundItems = HashMap<String, TileItem.App>()
+    private var renderedKeys = emptyList<String>()
+    private var renderedSpec: GridSpec? = null
 
+    private lateinit var railViews: List<View>
     private val statusHandler = Handler(Looper.getMainLooper())
     private var ticker: Runnable? = null
 
@@ -60,49 +65,74 @@ class MainActivity : AppCompatActivity() {
         binding = ActivityMainBinding.inflate(layoutInflater)
         setContentView(binding.root)
 
-        setupTopBar()
+        focusStore = HomeFocusStore(this)
+        focusState = focusStore.load()
+        rememberedGridKey = focusStore.rememberedGridKey()
+        focusNavigator = HomeFocusNavigator(
+            railCount = railLabels.size,
+            gridCount = 0,
+            columns = COLUMNS,
+            emptyGridRailIndex = HomeFocusStore.ALL_APPS_RAIL_INDEX
+        )
+        onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
+            override fun handleOnBackPressed() {
+                val navigator = focusNavigator ?: return
+                applyNavigation(navigator.back(focusState).state)
+            }
+        })
+
+        setupNavigation()
         observeData()
+        updateFocusSummary()
     }
 
     override fun onResume() {
         super.onResume()
-        // 时间一律以系统时钟为准，不再联网校正；只有用户在设置里手动设过偏移才带上
         AppTime.load(this)
         startTicker()
         updateClock()
-        if (binding.appGrid.findFocus() == null) {
-            binding.appGrid.post { focusGrid(focusedPosition) }
+        if (hasLoadedData && binding.root.findFocus() == null) {
+            focusForState()
         }
+        updateFocusSummary()
     }
 
     override fun onPause() {
         super.onPause()
+        persistFocus()
         stopTicker()
     }
 
-    // ---- 顶栏 -------------------------------------------------------------------
-
-    private fun setupTopBar() {
+    private fun setupNavigation() {
+        railViews = listOf(
+            binding.btnNetwork,
+            binding.btnCategories,
+            binding.btnAllApps,
+            binding.btnSettings
+        )
+        railViews.forEachIndexed { index, view ->
+            view.setOnFocusChangeListener { _, focused ->
+                if (focused) {
+                    updateFocusState(
+                        focusState.copy(zone = HomeZone.RAIL, railIndex = index)
+                    )
+                }
+            }
+            view.setOnKeyListener { _, keyCode, event ->
+                handleDirectionKey(view, keyCode, event)
+            }
+        }
         binding.btnNetwork.setOnClickListener {
             openSystem(SystemSettingsLauncher.Target.WIFI)
+        }
+        binding.btnCategories.setOnClickListener {
+            startActivity(Intent(this, CategoryManagerActivity::class.java))
         }
         binding.btnAllApps.setOnClickListener {
             startActivity(Intent(this, AllAppsActivity::class.java))
         }
         binding.btnSettings.setOnClickListener {
             startActivity(Intent(this, SettingsActivity::class.java))
-        }
-
-        // 顶栏按「下」回宫格：RecyclerView 的焦点搜索不会自己往上接
-        listOf<View>(binding.btnNetwork, binding.btnAllApps, binding.btnSettings).forEach { view ->
-            view.setOnKeyListener { _, keyCode, event ->
-                if (keyCode == KeyEvent.KEYCODE_DPAD_DOWN && event.action == KeyEvent.ACTION_DOWN) {
-                    focusGrid(focusedPosition)
-                    true
-                } else {
-                    false
-                }
-            }
         }
     }
 
@@ -111,8 +141,6 @@ class MainActivity : AppCompatActivity() {
             toast("这台电视没有提供该设置入口")
         }
     }
-
-    // ---- 宫格 -------------------------------------------------------------------
 
     private fun observeData() {
         lifecycleScope.launch {
@@ -132,109 +160,224 @@ class MainActivity : AppCompatActivity() {
 
     private fun render(next: List<TileItem.App>) {
         val grid = binding.appGrid
-        val restore = items.isEmpty() || grid.hasFocus()
-        val previous = (items.getOrNull(focusedPosition) as? TileItem.App)?.entity
-        val match = next.indexOfFirst {
-            previous != null && it.entity.packageName == previous.packageName && it.entity.activityName == previous.activityName
-        }
-        focusedPosition = if (match >= 0) match else focusedPosition.coerceAtMost(next.lastIndex.coerceAtLeast(0))
-        items = next
+        val firstPass = !hasLoadedData
+        val focusWasInGrid = grid.hasFocus()
+        val keys = next.map { appKey(it.entity) }
+        val restoredIndex = reconcileGridIndex(
+            keys,
+            rememberedGridKey,
+            focusState.gridIndex
+        )
+        val spec = gridSpec(next.size)
 
-        // 应用少的时候别硬摆 6 列留一片空：按数量算列数与图标尺寸，让每行都尽量满
-        val spec = gridSpec(items.size)
-        binding.appGrid.columns = spec.columns
-        binding.appGrid.cellWidth = dp(spec.itemWidthDp)
-        binding.appGrid.rowGap = dp(9)
-        binding.appGrid.removeAllViews()
-        items.forEachIndexed { index, item ->
-            binding.appGrid.addView(makeTile(item, index, spec))
+        items = next
+        hasLoadedData = true
+        rememberedGridKey = keys.getOrNull(restoredIndex)
+        binding.appCount.text = "${next.size} 个应用"
+        binding.emptyState.visibility = if (next.isEmpty()) View.VISIBLE else View.GONE
+
+        grid.columns = spec.columns
+        grid.cellWidth = dp(spec.itemWidthDp)
+        grid.rowGap = dp(9)
+        renderTiles(next, keys, spec)
+
+        focusNavigator = HomeFocusNavigator(
+            railCount = railViews.size,
+            gridCount = next.size,
+            columns = spec.columns,
+            emptyGridRailIndex = HomeFocusStore.ALL_APPS_RAIL_INDEX
+        ).also { navigator ->
+            focusState = navigator.normalize(
+                focusState.copy(gridIndex = restoredIndex)
+            )
         }
+        updateFocusSummary()
+
         if (next.isEmpty()) {
-            if (!binding.root.hasFocus()) binding.btnAllApps.requestFocus()
-            return
+            if (binding.root.findFocus() == null || focusWasInGrid || firstPass) {
+                binding.root.post { focusRail(focusState.railIndex) }
+            }
+        } else if (firstPass) {
+            binding.root.post { focusForState() }
+        } else if (focusWasInGrid) {
+            grid.post { focusGrid(focusState.gridIndex) }
         }
-        if (restore) grid.post { if (items === next) focusGrid(focusedPosition) }
         grid.doOnPreDraw { grid.post { launcherApp.gridPresented() } }
     }
 
-    private fun makeTile(item: TileItem, index: Int, spec: GridSpec): AppTileView {
+    /**
+     * Views are retained for unchanged keys and only rebound when their Room row changed.
+     * At most twelve tiles exist, so a structural reorder can be handled without an adapter.
+     */
+    private fun renderTiles(
+        next: List<TileItem.App>,
+        keys: List<String>,
+        spec: GridSpec
+    ) {
+        val grid = binding.appGrid
+        val previousSpec = renderedSpec
+        val tileSizeChanged = previousSpec?.tileDp != spec.tileDp
+        val structureChanged = keys != renderedKeys || previousSpec != spec
+        if (tileSizeChanged) {
+            tiles.clear()
+            boundItems.clear()
+        }
+        if (structureChanged) {
+            grid.removeAllViews()
+            keys.forEach { key ->
+                val tile = tiles.getOrPut(key) { makeTile(key, spec) }
+                (tile.parent as? ViewGroup)?.removeView(tile)
+                grid.addView(tile)
+            }
+            tiles.keys.retainAll(keys.toSet())
+            boundItems.keys.retainAll(keys.toSet())
+            renderedKeys = keys
+            renderedSpec = spec
+        }
+        next.forEachIndexed { index, item ->
+            val key = keys[index]
+            if (boundItems[key] != item) {
+                tiles.getValue(key).bindApp(item.entity)
+                boundItems[key] = item
+            }
+        }
+    }
+
+    private fun makeTile(key: String, spec: GridSpec): AppTileView {
         val tile = AppTileView(this, sizeDp = spec.tileDp)
+        tile.tag = key
         tile.layoutParams = ViewGroup.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT,
             ViewGroup.LayoutParams.WRAP_CONTENT
         )
-        when (item) {
-            is TileItem.App -> tile.bindApp(item.entity)
-            is TileItem.Action -> tile.bindAction(item.iconRes, item.title)
+        tile.setOnClickListener {
+            items.firstOrNull { appKey(it.entity) == key }?.let(::onTileClicked)
         }
-        tile.setOnClickListener { onTileClicked(item) }
         tile.setOnLongClickListener {
-            onTileLongClicked(item)
+            items.firstOrNull { appKey(it.entity) == key }?.let(::onTileLongClicked)
             true
         }
-        tile.focusChanged = { focused -> if (focused) focusedPosition = index }
-        // 第一行按「上」出宫格、最后一行按「下」吃掉 —— 焦点搜索本来就出不了这个容器
-        tile.setOnKeyListener { _, keyCode, event ->
-            if (event.action != KeyEvent.ACTION_DOWN) return@setOnKeyListener false
-            val lastRowStart = items.size - spec.columns
-            when {
-                keyCode == KeyEvent.KEYCODE_DPAD_UP && index < spec.columns -> {
-                    upNeighbor(index, spec.columns).requestFocus()
-                    true
-                }
-                keyCode == KeyEvent.KEYCODE_DPAD_DOWN && index >= lastRowStart -> true
-                else -> false
-            }
+        tile.focusChanged = { focused -> if (focused) onGridFocused(key) }
+        tile.setOnKeyListener { view, keyCode, event ->
+            handleDirectionKey(view, keyCode, event)
         }
         return tile
     }
 
-    /** 从宫格往上走，落到视觉上最近的那个圆钮。 */
-    private fun upNeighbor(index: Int, columns: Int): View = when {
-        index <= 0 -> binding.btnNetwork
-        index >= columns - 1 -> binding.btnSettings
-        else -> binding.btnAllApps
+    private fun handleDirectionKey(view: View, keyCode: Int, event: KeyEvent): Boolean {
+        if (event.action != KeyEvent.ACTION_DOWN) return false
+        val direction = when (keyCode) {
+            KeyEvent.KEYCODE_DPAD_UP -> HomeDirection.UP
+            KeyEvent.KEYCODE_DPAD_DOWN -> HomeDirection.DOWN
+            KeyEvent.KEYCODE_DPAD_LEFT -> HomeDirection.LEFT
+            KeyEvent.KEYCODE_DPAD_RIGHT -> HomeDirection.RIGHT
+            else -> return false
+        }
+        val navigator = focusNavigator ?: return true
+        val result = navigator.move(currentStateFor(view), direction)
+        applyNavigation(result.state)
+        return true
     }
 
-    /** 列数 / 图标边长 / 格子宽度，按应用数量挑一档，避免一屏空格太多。 */
+    private fun currentStateFor(view: View): HomeFocusState {
+        val railIndex = railViews.indexOf(view)
+        return if (railIndex >= 0) {
+            focusState.copy(zone = HomeZone.RAIL, railIndex = railIndex)
+        } else {
+            val key = view.tag as? String
+            val index = key?.let { items.indexOfFirst { it.entity.let(::appKey) == key } } ?: -1
+            if (index >= 0) focusState.copy(zone = HomeZone.GRID, gridIndex = index) else focusState
+        }
+    }
+
+    private fun applyNavigation(next: HomeFocusState) {
+        focusState = next
+        updateFocusSummary()
+        rememberCurrentGridKey()
+        persistFocus()
+        when (next.zone) {
+            HomeZone.RAIL -> focusRail(next.railIndex)
+            HomeZone.GRID -> focusGrid(next.gridIndex)
+        }
+    }
+
+    private fun onGridFocused(key: String) {
+        val index = items.indexOfFirst { appKey(it.entity) == key }
+        if (index < 0) return
+        rememberedGridKey = key
+        updateFocusState(focusState.copy(zone = HomeZone.GRID, gridIndex = index))
+    }
+
+    private fun updateFocusState(next: HomeFocusState) {
+        focusState = next
+        rememberCurrentGridKey()
+        updateFocusSummary()
+        persistFocus()
+    }
+
+    private fun focusForState() {
+        if (focusState.zone == HomeZone.GRID && items.isNotEmpty()) {
+            focusGrid(focusState.gridIndex)
+        } else {
+            focusRail(focusState.railIndex)
+        }
+    }
+
+    private fun focusRail(index: Int) {
+        val safe = index.coerceIn(0, railViews.lastIndex)
+        railViews[safe].requestFocus()
+    }
+
+    private fun focusGrid(position: Int) {
+        if (items.isEmpty()) return
+        val safe = position.coerceIn(0, items.lastIndex)
+        binding.appGrid.getChildAt(safe)?.requestFocus()
+    }
+
+    private fun updateFocusSummary() {
+        if (focusState.zone == HomeZone.GRID && items.isNotEmpty()) {
+            val safe = focusState.gridIndex.coerceIn(0, items.lastIndex)
+            binding.focusSummaryTitle.text = items[safe].entity.label
+            binding.focusSummaryMeta.text = "应用 ${safe + 1} / ${items.size}"
+        } else {
+            val safe = focusState.railIndex.coerceIn(0, railLabels.lastIndex)
+            binding.focusSummaryTitle.text = railLabels[safe]
+            binding.focusSummaryMeta.text = "导航 ${safe + 1} / ${railLabels.size}"
+        }
+    }
+
+    private fun persistFocus() {
+        if (!::focusStore.isInitialized) return
+        focusStore.save(focusState, rememberedGridKey)
+    }
+
+    private fun rememberCurrentGridKey() {
+        items.getOrNull(focusState.gridIndex)?.let { rememberedGridKey = appKey(it.entity) }
+    }
+
     private fun gridSpec(count: Int): GridSpec {
         if (count <= 0) return GridSpec(COLUMNS, 81, 138)
         val rows = if (count <= 6) 1 else 2
         val columns = Math.ceil(count / rows.toDouble()).toInt().coerceIn(1, 6)
         return when (columns) {
-            1 -> GridSpec(1, 118, 190)
-            2 -> GridSpec(2, 118, 190)
-            3 -> GridSpec(3, 118, 190)
+            1, 2, 3 -> GridSpec(columns, 118, 190)
             4 -> GridSpec(4, 100, 170)
             5 -> GridSpec(5, 90, 150)
             else -> GridSpec(6, 81, 138)
         }
     }
 
-    private data class GridSpec(val columns: Int, val tileDp: Int, val itemWidthDp: Int)
-
-    private fun focusGrid(position: Int) {
-        if (items.isEmpty()) return
-        val safe = position.coerceIn(0, items.size - 1)
-        val view = binding.appGrid.getChildAt(safe)
-        if (view != null) {
-            view.requestFocus()
-        } else {
-            binding.appGrid.postDelayed({ focusGrid(safe) }, 60L)
-        }
-    }
-
-    /** 系统预装的算「非第三方」，首页优先放用户自己装的。 */
     private fun isThirdParty(packageName: String): Boolean =
         runCatching {
             val info = packageManager.getApplicationInfo(packageName, 0)
             (info.flags and ApplicationInfo.FLAG_SYSTEM) == 0
         }.getOrDefault(true)
 
-    // ---- 交互 -------------------------------------------------------------------
+    private fun appKey(entity: AppItemEntity): String =
+        "${entity.packageName}/${entity.activityName}"
 
-    private fun onTileClicked(item: TileItem) {
-        if (item is TileItem.App) launchApp(item.entity)
+    private fun onTileClicked(item: TileItem.App) {
+        launchApp(item.entity)
     }
 
     private fun launchApp(entity: AppItemEntity) {
@@ -247,8 +390,7 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private fun onTileLongClicked(item: TileItem) {
-        if (item !is TileItem.App) return
+    private fun onTileLongClicked(item: TileItem.App) {
         val entity = item.entity
         AlertDialog.Builder(this, R.style.DialogDark)
             .setTitle(entity.label)
@@ -291,8 +433,6 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    // ---- 时钟 -------------------------------------------------------------------
-
     private fun startTicker() {
         stopTicker()
         val runnable = object : Runnable {
@@ -310,7 +450,6 @@ class MainActivity : AppCompatActivity() {
         ticker = null
     }
 
-    /** 读系统时钟（带用户手动设的偏移，默认 0），见 [AppTime]。 */
     private fun updateClock() {
         val now = Date(AppTime.now())
         val time = timeFormat.format(now)
@@ -327,11 +466,6 @@ class MainActivity : AppCompatActivity() {
         return super.onKeyUp(keyCode, event)
     }
 
-    @Deprecated("桌面根界面按返回键不退出")
-    override fun onBackPressed() {
-        // 作为默认桌面，Back 不退出
-    }
-
     private fun dp(value: Int): Int =
         (value * resources.displayMetrics.density + 0.5f).toInt()
 
@@ -339,8 +473,11 @@ class MainActivity : AppCompatActivity() {
         Toast.makeText(this, message, Toast.LENGTH_SHORT).show()
     }
 
+    private data class GridSpec(val columns: Int, val tileDp: Int, val itemWidthDp: Int)
+
     companion object {
         private const val COLUMNS = 6
         private const val HOME_SLOTS = COLUMNS * 2
+        private val railLabels = listOf("网络连接", "分类管理", "全部应用", "设置")
     }
 }
